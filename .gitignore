@@ -1,0 +1,39 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+
+# build output
+/build
+/dist
+
+# testing
+/coverage
+/playwright-report/
+/test-results/
+
+# local environment
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# editor and OS
+.DS_Store
+*.pem
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# typescript / next generated
+*.tsbuildinfo
+next-env.d.ts

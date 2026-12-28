@@ -1,0 +1,43 @@
+---
+description: İlke 2 — Performans ve Hız. Ölçülebilir hedefler, veritabanı, önbellek ve YZ çağrısı kuralları
+alwaysApply: true
+---
+
+# İlke 2: PERFORMANS VE HIZ
+
+Güvenlikten sonra gelir. "Hızlı hissettirmek" ve "gerçekten hızlı olmak" birlikte hedeflenir.
+
+## Ölçülebilir hedefler (Lighthouse / gerçek ölçüm)
+- LCP ≤ 2,5 sn, INP ≤ 200 ms, CLS ≤ 0,1 (orta seviye mobil cihaz, 4G).
+- Lighthouse Performans ≥ 90 (mobil), Erişilebilirlik ≥ 95.
+- Bir sayfanın ilk yüklenen JavaScript'i hedef: ≤ 170 KB (gzip). Bu sınırı aşan değişiklik gerekçelendirilir.
+- Veritabanı sorgusu p95 ≤ 100 ms; bir sayfa en çok 5 sorgu yapar.
+
+## Ön yüz
+- Varsayılan **Server Component**; `'use client'` yalnızca etkileşim gerektiğinde ve mümkün olan en küçük bileşende.
+- Grafik, PDF ve asistan sohbeti gibi ağır bileşenler `dynamic import` ile **gerektiğinde** yüklenir.
+- Görseller `next/image`, yazı tipleri `next/font` (kendi sunucundan, `display: swap`).
+- Her sayfada `loading.tsx` iskelet (skeleton) ekranı; boş ekran bırakma.
+- Liste ekranlarında sayfalama veya sonsuz kaydırma yerine **imleç tabanlı sayfalama** (50 kayıt).
+- Formlarda iyimser (optimistic) güncelleme: kullanıcı anında sonucu görür, hata olursa geri alınır.
+
+## Veritabanı
+- Sık sorgulanan sütunlara bileşik indeks: `(userId, date)`, `(userId, categoryId, date)`, `(userId, dueDate)`.
+- Toplamlar ve dönemsel özetler **SQL'de** (`GROUP BY`) hesaplanır; tüm kayıtları belleğe çekip JS'de toplama.
+- N+1 sorgu yasak: ilişkili veriyi `include/select` ile tek sorguda al; yalnızca gereken sütunları seç.
+- Bağlantı havuzu (pool) yapılandırılır; uzun işlemler istek içinde değil arka planda yapılır.
+
+## Önbellek
+- Dönemsel özet ve rapor sonuçları kullanıcı bazında önbelleğe alınır; işlem eklenince ilgili etiket geçersiz kılınır (`revalidateTag`).
+- Kişiye özel veri herkese açık (CDN) önbelleğe **asla** alınmaz (`Cache-Control: private`).
+- Statik sayfalar ve varlıklar uzun süreli önbellek + sıkıştırma (gzip/brotli).
+
+## Yapay zekâ çağrıları
+- Çağrılar ana istek yolunu bloklamaz: yanıt **akış (stream)** ile gelir veya arka planda üretilip kaydedilir.
+- Aynı girdiye aynı sonuç: kategori tahmini ve analiz sonuçları önbelleğe alınır.
+- Toplu işlemler (ör. çok sayıda işlemin kategorilenmesi) tek istekte gruplanır.
+- Zaman aşımı (≤ 20 sn) ve yeniden deneme (en çok 2) ayarı; hata olunca kural tabanlı yedek çözüm devreye girer.
+
+## Doğrulama
+- Her faz sonunda `npm run build` çıktısındaki sayfa boyutlarını kontrol et.
+- Büyük faz değişikliklerinde `npx lighthouse` ile ölçüm yap, sonucu faz dosyasına not et.

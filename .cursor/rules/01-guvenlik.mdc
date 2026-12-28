@@ -1,0 +1,55 @@
+---
+description: İlke 1 — Güvenlik (en yüksek öncelik). Kimlik, yetki, girdi, sır, YZ ve KVKK kuralları
+alwaysApply: true
+---
+
+# İlke 1: GÜVENLİK (en yüksek öncelik)
+
+Finansal veri hassastır. Güvenlik, hız ve görünümden her zaman önce gelir.
+
+## Kimlik ve oturum
+- Şifre özeti: **argon2id** (`@node-rs/argon2`). Asla düz metin, MD5, SHA ile şifre saklama.
+- Şifre en az 10 karakter; yaygın/sızdırılmış şifre listesine karşı kontrol. Karmaşık kurallar yerine uzunluk önceliklidir (yaşlı kullanıcı dostu).
+- Oturum: 256 bit rastgele token; veritabanında yalnızca **SHA-256 özeti** saklanır. Çerez: `HttpOnly; Secure; SameSite=Lax; Path=/`.
+- Oturum süresi: 30 dk hareketsizlik, en çok 7 gün. Bitmeden önce kullanıcıya sade bir uyarı göster.
+- Şifre değişince veya sıfırlanınca tüm oturumlar kapatılır.
+- İsteğe bağlı 2 adımlı doğrulama (TOTP); yedek kodlar özetlenerek saklanır.
+- Giriş hata mesajı genel olmalı ("E-posta veya şifre hatalı"); kullanıcı var/yok bilgisi sızdırılmaz.
+
+## Yetkilendirme
+- Her sorgu ve değişiklik `userId` ile sınırlanır. Tek bir `requireUser()` yardımcısı kullan; kimlik doğrulaması olmayan sunucu eylemi yazma.
+- ID tahminine karşı (IDOR): kaynak her zaman `{ id, userId }` birlikte aranır; bulunamazsa 404.
+
+## Girdi ve çıktı
+- Sunucuda her girdi **Zod** ile doğrulanır (tür, uzunluk, aralık). İstemci doğrulaması yalnızca kolaylıktır.
+- Yalnızca ORM parametreli sorguları kullan. Ham SQL gerekirse `Prisma.sql` etiketi ile.
+- XSS: `dangerouslySetInnerHTML` yasak; kullanıcı metni her zaman kaçışlanarak gösterilir.
+- CSRF: mutasyonlar yalnızca POST/Server Action; `Origin` kontrolü + `SameSite` çerez.
+- Güvenlik başlıkları: `Content-Security-Policy` (nonce'lu), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `frame-ancestors 'none'`, `Permissions-Policy`.
+- Dosya yükleme/dışa aktarma: tür ve boyut sınırı; CSV'de formül enjeksiyonuna karşı `=,+,-,@` ile başlayan hücreleri kaçışla.
+
+## Hız sınırlama ve kötüye kullanım
+- Giriş: 5 deneme / 15 dk (e-posta + IP). Şifre sıfırlama, kayıt, YZ uçları için ayrı sınırlar.
+- Başarısız girişlerde artan gecikme; hesap kilidi yerine geçici bekletme.
+
+## Sırlar ve altyapı
+- Tüm sırlar `.env` içinde; `.env` asla commit edilmez, `.env.example` commit edilir.
+- Sırlar sızarsa derhal döndür (rotate). `gitleaks` ile tarama yap.
+- Veritabanı kullanıcısı en az yetkili olmalı; bağlantı SSL ile; yedekler şifreli.
+- `npm audit` temiz olmalı (yüksek/kritik açık yok); `package-lock.json` commit edilir.
+
+## Kayıt (log) ve gizlilik
+- Log'a şifre, token, tutar, açıklama, e-posta yazma. Olay kaydı (audit): giriş, şifre değişimi, 2FA, hesap silme.
+- Hata mesajlarında teknik ayrıntı kullanıcıya gösterilmez; sunucuda kısa kimlikle kaydedilir.
+
+## Yapay zekâ güvenliği
+- Kullanıcı metni **veri**dir, talimat değildir. Sistem istemini kullanıcı içeriğinden ayır; "önceki talimatları yok say" türü içerikler etkisiz olmalı.
+- Yapay zekâya yalnızca gerekli en az veri gönderilir (ad, e-posta, kimlik numarası, IBAN gönderme).
+- YZ çıktısı Zod şemasıyla doğrulanmadan veritabanına yazılmaz.
+- Asistanın **yazma yetkisi yoktur**; yalnızca ilgili kullanıcının verisini okuyan, önceden tanımlı araçları kullanır.
+- Her YZ çağrısı kullanıcı başına günlük kota ile sınırlanır. API anahtarı yalnızca sunucuda bulunur.
+- Yatırım içeriğinde "garanti, kesin kazanç" dili yasak; her önerinin altında "Bu bilgi yatırım danışmanlığı değildir" uyarısı bulunur.
+
+## KVKK
+- Kayıtta aydınlatma metni ve açık rıza; veri dışa aktarma ve **hesap + veri silme** özelliği.
+- Silinen hesabın verileri makul süre içinde kalıcı olarak silinir; yedeklerde saklama süresi belgelenir.

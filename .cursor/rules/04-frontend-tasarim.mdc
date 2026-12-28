@@ -1,0 +1,40 @@
+---
+description: İlke 4 — Front-End Tasarım Kalitesi. Tasarım sistemi, kontrast, duyarlılık, grafikler
+globs: ["src/**/*.tsx", "src/**/*.css"]
+alwaysApply: true
+---
+
+# İlke 4: FRONT-END TASARIM KALİTESİ
+
+Güvenlik, performans ve UX'ten sonra gelir; ama bunları **bozmadan** özenli, tutarlı ve kendine özgü bir görünüm hedeflenir.
+
+## Tasarım sistemi
+- Renk, yazı boyutu, boşluk, köşe yuvarlaklığı ve gölgeler **tasarım belirteçleri (design tokens)** olarak CSS değişkenlerinde tanımlanır (`src/styles/tokens.css`). Bileşenlerde sabit renk kodu yazma.
+- Boşluk ölçeği 4/8 px tabanlı; yazı ölçeği tutarlı (örn. 16/18/20/24/32/40).
+- Yazı tipi: okunabilirliği yüksek bir font (`Atkinson Hyperlegible` veya benzeri), en çok 2 ağırlık. Satır yüksekliği ≥ 1,5; satır uzunluğu ≤ 70 karakter.
+- İkon seti tek (ör. `lucide-react`); stiller karışmaz.
+- Jenerik "yapay zekâ şablonu" görünümünden (mor-mavi gradyanlar, aşırı gölge, rastgele cam efekti) kaçın; sakin, güven veren, finansa uygun bir kimlik oluştur.
+
+## Erişilebilir renk
+- Metin kontrastı WCAG **AA** (4,5:1); yüksek kontrast modunda **AAA** (7:1).
+- Anlam **yalnızca renkle** verilmez: gelir/gider ayrımı renk + işaret (+/−) + ikon + yazı ile yapılır.
+- Açık ve koyu tema; ikisi de kontrast kurallarına uyar. Yüksek kontrast, temadan bağımsız ek bir moddur.
+
+## Duyarlı (responsive) tasarım
+- Mobil öncelikli. Kırılma noktaları: 360 / 768 / 1280 px. Yatay kaydırma olmamalı.
+- Mobilde alt gezinme çubuğu, masaüstünde yan menü. Tablolar mobilde kart listesine dönüşür.
+- 200% yakınlaştırmada ve %150 yazı boyutunda düzen bozulmaz.
+
+## Bileşen kalitesi
+- Ortak bileşenler (`Button`, `Input`, `Card`, `Modal`, `Toast`, `Table`, `EmptyState`) tek yerden kullanılır; her biri için yükleniyor/hata/devre dışı/odak durumu vardır.
+- Formlarda etiket **her zaman görünür** (yalnızca placeholder değil); hata mesajı alanın hemen altında ve `aria-describedby` ile bağlı.
+- Animasyonlar kısa (≤ 200 ms) ve `prefers-reduced-motion` ayarına saygılıdır.
+
+## Grafikler
+- Her grafiğin yanında veya altında erişilebilir **tablo alternatifi** ve açıklayıcı başlık bulunur.
+- Renk paleti renk körlüğüne uygun; dilimler doğrudan etiketlenir. Eksenlerde sade, tr-TR biçimli sayılar.
+- Çok fazla dilim yerine "En çok 6 kategori + Diğer".
+
+## Kalite kontrol
+- Her faz sonunda 360 px ve 1280 px'te, normal ve %150 yazı boyutunda, açık/koyu/yüksek kontrast modlarında ekranı gözle kontrol et.
+- `axe` (otomatik erişilebilirlik testi) hatasız geçmeli.

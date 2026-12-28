@@ -1,0 +1,43 @@
+---
+description: İlke 3 — Kullanıcı Deneyimi (UX). Yaşlı kullanıcı dostu, sade ve hatasız akışlar
+alwaysApply: true
+---
+
+# İlke 3: KULLANICI DENEYİMİ (UX)
+
+Hedef kullanıcı 20 yaşındaki öğrenci de 70 yaşındaki emekli de olabilir. Karar verirken **en az teknolojiye aşina kullanıcıyı** düşün.
+
+## Sadelik
+- Bir ekranda **tek ana eylem**. İkincil eylemler görsel olarak geri planda.
+- Menü en çok 6 öğe: Özet, İşlemler, Borçlar, Bütçe, Raporlar, Asistan. Her öğede ikon + yazı (yalnızca ikon yok).
+- Gelir/gider ekleme **en çok 3 dokunuşta** başlatılabilmeli; her sayfada görünen belirgin "+ Ekle" düğmesi.
+- Form alanları en aza indirilir: zorunlu olanlar tutar, tür, kategori; gerisi isteğe bağlı ve "Daha fazla" altında.
+
+## Dil
+- Sade, günlük Türkçe; kısa cümleler. "Transaction", "dashboard", "token" gibi sözcükler kullanıcıya gösterilmez.
+- Düğmeler eylemi söyler: "Kaydet", "Vazgeç", "Gideri ekle" (≈ "Tamam/Evet" değil).
+- Hata mesajı **ne olduğunu ve ne yapılacağını** söyler: "Tutar boş görünüyor. Lütfen bir sayı yazın."
+- Para her yerde `1.250,00 ₺` biçiminde; tarih `08.12.2026`.
+
+## Yaşlı kullanıcı ve erişilebilirlik
+- Varsayılan yazı boyutu **18 px**; ayarlarda "Yazı boyutu: Normal / Büyük / Çok büyük" (%100/%125/%150) her sayfada çalışır.
+- Ayarlarda **Yüksek kontrast** modu (kolay bulunur, ilk girişte sorulur).
+- Dokunma/tıklama hedefleri **en az 48×48 px**, aralarında en az 8 px boşluk.
+- Hover'a, çift tıklamaya, sürüklemeye, uzun basmaya bağımlı etkileşim yok; hepsinin düğmeli alternatifi var.
+- Tam klavye kullanımı, görünür odak halkası, ekran okuyucu etiketleri (`aria-*`), `lang="tr"`.
+- Zaman sınırı olan işlem yok; oturum bitecekse önceden uyarılır ve yazılanlar kaybolmaz.
+
+## Güven ve geri bildirim
+- Silme ve geri alınamaz işlemlerde onay penceresi **ve** mümkünse "Geri al" (10 sn).
+- Her işlem sonrası net geri bildirim: "Gider kaydedildi: 250,00 ₺ Market".
+- Yükleme, boş ve hata durumları her ekranda tasarlanmıştır (boş ekran yok). Boş durumda ne yapılacağını söyleyen bir yönlendirme var.
+- Yazılan form verisi hata olunca silinmez.
+- İlk girişte en çok 4 adımlık kısa tanıtım (atlanabilir).
+
+## Bildirimler
+- Hatırlatma ölçülüdür: aynı ödeme için en çok 3 hatırlatma (7 gün, 1 gün, vade günü). Kullanıcı bildirim tercihini seçebilir.
+
+## Yapay zekâ deneyimi
+- YZ yanıtı kısa (en çok 5-6 cümle), sade, rakamlı ve eyleme dönüktür.
+- YZ'nin emin olmadığı yerde bunu açıkça söyler; üretilmiş içerik "Yapay zekâ önerisi" etiketiyle ayrılır.
+- Yatırım/tasarruf önerilerinde her zaman "yatırım danışmanlığı değildir" notu görünür.

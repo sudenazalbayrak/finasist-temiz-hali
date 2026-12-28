@@ -1,0 +1,17 @@
+---
+description: FinAsist genel proje kuralları ve 4 ilkenin önceliği
+alwaysApply: true
+---
+
+# Genel Kurallar
+
+- Önce `AGENTS.md` oku. Yalnızca çalıştırılan faz dosyasını (`docs/yol-haritasi/faz-N.md`) oku; diğer faz dosyalarını açma.
+- Öncelik: (1) Güvenlik (2) Performans ve Hız (3) UX (4) Front-End Tasarım Kalitesi.
+  Çatışmada üstteki ilke kazanır (ör. güzel görünen ama güvensiz bir çözüm reddedilir).
+- Ayrıntılı ilke dosyaları: `01-guvenlik.mdc`, `02-performans.mdc`, `03-ux.mdc`, `04-frontend-tasarim.mdc`.
+- Her iş sonunda: `npm run lint && npm run typecheck && npm run test && npm run build`.
+- Kullanıcıya görünen metin Türkçe, sade ve kısa olmalı. Teknik terim kullanma ("Doğrulama hatası" yerine "Bilgilerinizi kontrol eder misiniz?").
+- Para: kuruş cinsinden tamsayı; gösterimde `Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' })`.
+- Tarih/saat: veritabanında UTC, gösterimde `Europe/Istanbul`, biçim `gg.AA.yyyy`.
+- Faz dışına taşma. Yeni bağımlılık eklemeden önce `docs/yol-haritasi/TEKNOLOJILER.md` kontrol et.
+- Faz bitmeden faz dosyasındaki "4 İlke Kontrolü" kutularını tek tek işaretle.

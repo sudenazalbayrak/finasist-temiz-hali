@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Kalite ve üretim derlemesi
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/finasist?schema=public
+      MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/finasist?schema=public
+      APP_URL: http://localhost:3000
+      SESSION_SECRET: ci-only-session-secret-at-least-32-characters
+      TOTP_ENC_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      SMTP_HOST: localhost
+      SMTP_PORT: 1025
+      SMTP_FROM: 'FinAsist <no-reply@localhost>'
+      SMTP_REQUIRE_TLS: 'false'
+      UNSUBSCRIBE_SECRET: ci-only-unsubscribe-secret-at-least-32-characters
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: finasist
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d finasist"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      mailpit:
+        image: axllent/mailpit:latest
+        ports:
+          - 1025:1025
+          - 8025:8025
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Node.js 26 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+
+      - name: Prisma Client üret
+        run: npm run db:generate
+
+      - name: Veritabanı geçişlerini uygula
+        run: npm run db:migrate
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tip kontrolü
+        run: npm run typecheck
+
+      - name: Birim testleri
+        run: npm run test
+
+      - name: Playwright Chromium kur
+        run: npx playwright install --with-deps chromium
+
+      - name: Uçtan uca testler
+        run: npm run test:e2e
+
+      - name: Üretim bağımlılığı denetimi
+        run: npm audit --omit=dev
+
+      - name: Üretim derlemesi
+        run: npm run build
+
+  secrets:
+    name: Gizli anahtar taraması
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu tam geçmişle al
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks taraması
+        uses: gitleaks/gitleaks-action@v2

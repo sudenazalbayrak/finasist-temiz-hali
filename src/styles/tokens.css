@@ -1,0 +1,84 @@
+:root {
+  color-scheme: light;
+  --color-bg:#F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #edf4f0;
+  --color-text:#0F172A;
+  --color-text-muted: #52635f;
+  --color-primary:#2863af;
+  --color-primary-hover: #10584c;
+  --color-primary-text: #ffffff;
+  --color-border: #ccd9d3;
+  --color-danger:#840a0a;
+  --color-danger-bg: #fff0f0;
+  --color-success:#032b27;
+  --color-success-bg: #edf8f1;
+  --color-warning: #7a4d00;
+  --color-warning-bg: #fff6dc;
+  --color-focus: #b45309;
+  --color-qr-background: #ffffff;
+  --shadow-sm: 0 0.125rem 0.5rem rgb(23 40 36 / 8%);
+  --shadow-md: 0 0.75rem 2rem rgb(23 40 36 / 12%);
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.25rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --touch-size: 3rem;
+  --sidebar-width: 15.5rem;
+  --bottom-nav-height: 5.25rem;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #101816;
+  --color-surface: #19231f;
+  --color-surface-subtle: #22312c;
+  --color-text: #f2f7f4;
+  --color-text-muted: #bdcac5;
+  --color-primary: #66b6a3;
+  --color-primary-hover: #81cbb9;
+  --color-primary-text: #10201c;
+  --color-border: #496158;
+  --color-danger: #ffaaa5;
+  --color-danger-bg: #3d2525;
+  --color-success: #82d39f;
+  --color-success-bg: #20372a;
+  --color-warning: #ffd37a;
+  --color-warning-bg: #433820;
+  --color-focus: #ffd166;
+  --shadow-sm: 0 0.125rem 0.5rem rgb(0 0 0 / 24%);
+  --shadow-md: 0 0.75rem 2rem rgb(0 0 0 / 32%);
+}
+
+[data-text-size='large'] {
+  font-size: 1.125rem;
+}
+
+[data-text-size='x-large'] {
+  font-size: 1.25rem;
+}
+
+[data-contrast='high'] {
+  --color-bg: #000000;
+  --color-surface: #000000;
+  --color-surface-subtle: #111111;
+  --color-text: #ffffff;
+  --color-text-muted: #ffffff;
+  --color-primary: #ffff00;
+  --color-primary-hover: #ffff70;
+  --color-primary-text: #000000;
+  --color-border: #ffffff;
+  --color-danger: #ffffff;
+  --color-danger-bg: #000000;
+  --color-success: #ffffff;
+  --color-success-bg: #000000;
+  --color-warning: #ffffff;
+  --color-warning-bg: #000000;
+  --color-focus: #00ffff;
+}

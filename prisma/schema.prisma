@@ -1,0 +1,424 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TransactionType {
+  GELIR
+  GIDER
+}
+
+enum RecurringFrequency {
+  GUNLUK
+  HAFTALIK
+  AYLIK
+  YILLIK
+}
+
+enum DebtType {
+  ALACAK
+  BORC
+  KREDI_KARTI
+  TUKETICI_KREDISI
+  TAKSITLI_ALISVERIS
+  KISISEL_BORC
+  DIGER
+}
+
+enum DebtStatus {
+  ACIK
+  ODENDI
+  IPTAL
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum ChatRequestStatus {
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  name               String?
+  role               String   @default("USER")
+  passwordHash       String?
+  imageUrl           String?
+  currency           String   @default("TRY")
+  emailNotifications Boolean  @default(true)
+  inAppNotifications Boolean  @default(true)
+  reminderDays       Int[]    @default([7, 3, 1, 0])
+  quietHoursStart    String?
+  quietHoursEnd      String?
+  theme              String   @default("light")
+  textSize           String   @default("normal")
+  highContrast       Boolean  @default(false)
+  timezone           String   @default("Europe/Istanbul")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  sessions        Session[]
+  passwordResets  PasswordResetToken[]
+  totpSecrets     TotpSecret[]
+  totpBackupCodes TotpBackupCode[]
+  pendingLogins   PendingLogin[]
+  auditLogs       AuditLog[]
+  categories      Category[]
+  transactions    Transaction[]
+  recurringRules  RecurringRule[]
+  debts           Debt[]
+  installments    Installment[]
+  reminders       PaymentReminder[]
+  budgets         Budget[]
+  savingsGoals    SavingsGoal[]
+  aiInsights      AiInsight[]
+  aiUsage         AiUsage[]
+  chatMessages    ChatMessage[]
+  chatRequests    ChatRequest[]
+  chatUsages      ChatUsage[]
+}
+
+model Session {
+  id                String   @id @default(cuid())
+  userId            String
+  tokenHash         String   @unique
+  expiresAt         DateTime
+  absoluteExpiresAt DateTime
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([absoluteExpiresAt])
+}
+
+model AuthRateLimit {
+  id              String   @id @default(cuid())
+  scopeHash       String   @unique
+  attempts        Int      @default(0)
+  windowStartedAt DateTime
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model TotpSecret {
+  id         String    @id @default(cuid())
+  userId     String
+  secretEnc  String
+  enabled    Boolean   @default(false)
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId])
+}
+
+model TotpBackupCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@index([userId, usedAt])
+}
+
+model PendingLogin {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([entity, entityId])
+}
+
+model Category {
+  id             String          @id @default(cuid())
+  userId         String
+  name           String
+  type           TransactionType
+  color          String          @default("#64748B")
+  icon           String          @default("circle")
+  isDefault      Boolean         @default(false)
+  isHidden       Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions   Transaction[]
+  recurringRules RecurringRule[]
+  budgets        Budget[]
+
+  @@unique([userId, name, type])
+  @@index([userId, type])
+}
+
+model Transaction {
+  id             String          @id @default(cuid())
+  userId         String
+  categoryId     String?
+  recurringId    String?
+  idempotencyKey String?
+  amount         BigInt
+  type           TransactionType
+  date           DateTime
+  description    String?
+  note           String?
+  merchant       String?
+  deletedAt      DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category       Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  recurring      RecurringRule?  @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, date])
+  @@index([userId, categoryId, date])
+  @@index([userId, type, date])
+}
+
+model RecurringRule {
+  id             String             @id @default(cuid())
+  userId         String
+  categoryId     String?
+  idempotencyKey String?
+  name           String
+  amount         BigInt
+  type           TransactionType
+  frequency      RecurringFrequency
+  startDate      DateTime
+  nextDate       DateTime
+  endDate        DateTime?
+  active         Boolean            @default(true)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category       Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  transactions   Transaction[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([categoryId])
+  @@index([userId, active, nextDate])
+}
+
+model Debt {
+  id                String        @id @default(cuid())
+  userId            String
+  idempotencyKey    String?
+  name              String
+  type              DebtType
+  principal         BigInt
+  outstanding       BigInt
+  creditor          String?
+  dueDate           DateTime?
+  installmentCount  Int           @default(0)
+  monthlyAmount     BigInt        @default(0)
+  interestRate      Decimal?      @db.Decimal(5, 2)
+  restructuringNote String?
+  note              String?
+  status            DebtStatus    @default(ACIK)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  installments      Installment[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, dueDate])
+  @@index([userId, status])
+}
+
+model Installment {
+  id        String    @id @default(cuid())
+  userId    String
+  debtId    String
+  amount    BigInt
+  dueDate   DateTime
+  paidAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  debt      Debt      @relation(fields: [debtId], references: [id], onDelete: Cascade)
+
+  @@index([userId, dueDate])
+  @@index([userId, paidAt])
+}
+
+model PaymentReminder {
+  id            String    @id @default(cuid())
+  userId        String
+  title         String
+  amount        BigInt?
+  dueDate       DateTime
+  paidAt        DateTime?
+  notifyAt      DateTime?
+  sourceKey     String
+  channel       String    @default("IN_APP")
+  readAt        DateTime?
+  emailStatus   String?
+  emailAttempts Int       @default(0)
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sourceKey])
+  @@index([userId, dueDate])
+  @@index([userId, paidAt])
+  @@index([userId, readAt])
+}
+
+model Budget {
+  id             String    @id @default(cuid())
+  userId         String
+  categoryId     String?
+  idempotencyKey String?
+  name           String
+  limit          BigInt
+  periodStart    DateTime
+  periodEnd      DateTime
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category       Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, periodStart, periodEnd])
+  @@index([userId, categoryId])
+}
+
+model SavingsGoal {
+  id             String    @id @default(cuid())
+  userId         String
+  idempotencyKey String?
+  name           String
+  targetAmount   BigInt
+  savedAmount    BigInt    @default(0)
+  targetDate     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, targetDate])
+}
+
+model AiInsight {
+  id             String    @id @default(cuid())
+  userId         String
+  kind           String
+  title          String
+  content        String
+  description    String    @default("")
+  metric         String    @default("")
+  recommendation String    @default("")
+  source         String    @default("KURAL")
+  helpful        Boolean?
+  periodStart    DateTime?
+  periodEnd      DateTime?
+  createdAt      DateTime  @default(now())
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, kind])
+}
+
+model AiUsage {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  requests  Int      @default(0)
+  tokens    Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+model ChatMessage {
+  id             String   @id @default(cuid())
+  userId         String
+  idempotencyKey String?
+  role           ChatRole
+  content        String
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+}
+
+model ChatRequest {
+  id             String            @id @default(cuid())
+  userId         String
+  idempotencyKey String
+  message        String
+  answer         String?
+  status         ChatRequestStatus @default(PROCESSING)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+}
+
+model ChatUsage {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  requests  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
