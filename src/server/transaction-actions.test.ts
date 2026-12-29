@@ -1,12 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
+  const tx = {
+    recurringRule: { upsert: vi.fn() },
+    transaction: { upsert: vi.fn() },
+  };
   return {
     requireUser: vi.fn(),
+    tx,
     db: {
+      $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<void>) => callback(tx)),
       category: { findFirst: vi.fn() },
-      transaction: { findFirst: vi.fn(), updateMany: vi.fn(), upsert: vi.fn() },
-      recurringRule: { create: vi.fn(), upsert: vi.fn() },
+      transaction: { findFirst: vi.fn(), updateMany: vi.fn(), upsert: tx.transaction.upsert },
+      recurringRule: { create: vi.fn(), upsert: tx.recurringRule.upsert },
     },
   };
 });
@@ -26,7 +32,13 @@ import {
 describe('transaction actions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-29T12:00:00.000Z'));
     mocks.requireUser.mockResolvedValue({ user: { id: 'user-1' } });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('denies updating another user transaction', async () => {
@@ -72,9 +84,9 @@ describe('transaction actions', () => {
     expect(result.ok).toBe(false);
   });
 
-  it('revalidates the payment calendar when a recurring rule is added', async () => {
+  it('creates a due recurring transaction atomically and revalidates the payment calendar', async () => {
     mocks.db.category.findFirst.mockResolvedValue({ id: 'ckz1234567890123456789012' });
-    mocks.db.recurringRule.upsert.mockResolvedValue({
+    mocks.tx.recurringRule.upsert.mockResolvedValue({
       id: 'ckz1234567890123456789012',
       frequency: 'AYLIK',
     });
@@ -86,11 +98,43 @@ describe('transaction actions', () => {
       type: 'GIDER',
       categoryId: 'ckz1234567890123456789012',
       frequency: 'AYLIK',
-      startDate: '2026-12-01',
+      startDate: '2026-12-29',
       endDate: '',
     });
 
     expect(result.ok).toBe(true);
+    expect(mocks.db.$transaction).toHaveBeenCalledTimes(1);
+    expect(mocks.tx.transaction.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        userId_idempotencyKey: expect.objectContaining({
+          idempotencyKey: 'recurring:ckz1234567890123456789012:2026-12',
+        }),
+      }),
+      create: expect.objectContaining({ type: 'GIDER', date: new Date('2026-12-29T12:00:00.000Z') }),
+    }));
     expect(revalidatePath).toHaveBeenCalledWith('/odemeler');
+  });
+
+  it('does not create a transaction for a future recurring date', async () => {
+    mocks.db.category.findFirst.mockResolvedValue({ id: 'ckz1234567890123456789012' });
+    mocks.tx.recurringRule.upsert.mockResolvedValue({
+      id: 'ckz1234567890123456789012',
+      frequency: 'AYLIK',
+    });
+
+    const result = await saveRecurringRule({
+      idempotencyKey: '0e4f4555-8a6d-4d32-9dfd-35c2467c9b7e',
+      name: 'Kira',
+      amount: 100000,
+      type: 'GIDER',
+      categoryId: 'ckz1234567890123456789012',
+      frequency: 'AYLIK',
+      startDate: '2026-12-30',
+      endDate: '',
+    });
+
+    expect(result.ok).toBe(true);
+    expect(mocks.db.$transaction).toHaveBeenCalledTimes(1);
+    expect(mocks.tx.transaction.upsert).not.toHaveBeenCalled();
   });
 });

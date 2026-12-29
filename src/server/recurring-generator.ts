@@ -1,4 +1,5 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
+import { donemAraligi } from '@/lib/donem';
 import { db } from '@/server/db';
 
 function clampMonthDay(year: number, month: number, day: number) {
@@ -31,9 +32,9 @@ export async function generateDueRecurringTransactions(
   userId?: string,
   options: { revalidate?: boolean } = {},
 ) {
-  const endOfMonth = new Date(Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth() + 1, 1));
+  const dueThrough = donemAraligi('gun', 0, referenceDate).end;
   const rules = await db.recurringRule.findMany({
-    where: { active: true, nextDate: { lt: endOfMonth }, ...(userId ? { userId } : {}) },
+    where: { active: true, nextDate: { lt: dueThrough }, ...(userId ? { userId } : {}) },
   });
 
   let created = 0;
@@ -41,7 +42,7 @@ export async function generateDueRecurringTransactions(
   for (const rule of rules) {
     if (rule.endDate && rule.nextDate > rule.endDate) continue;
     let occurrence = rule.nextDate;
-    while (occurrence < endOfMonth && (!rule.endDate || occurrence <= rule.endDate)) {
+    while (occurrence < dueThrough && (!rule.endDate || occurrence <= rule.endDate)) {
       const idempotencyKey = recurringTransactionKey(rule.id, occurrence, rule.frequency);
       const occurrenceStart = new Date(Date.UTC(occurrence.getUTCFullYear(), occurrence.getUTCMonth(), occurrence.getUTCDate()));
       const occurrenceEnd = new Date(Date.UTC(occurrence.getUTCFullYear(), occurrence.getUTCMonth(), occurrence.getUTCDate() + 1));

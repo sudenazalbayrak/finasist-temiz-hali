@@ -60,31 +60,17 @@ describe('tekrarlayan işlem tarihleri', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/islemler');
   });
 
-  it('vadesi bu ay gelecek aylık ödemeyi de oluşturup sonraki aya taşır', async () => {
-    const rule = {
-      id: 'rule-1',
-      userId: 'user-1',
-      categoryId: 'category-1',
-      name: 'Kira',
-      amount: BigInt(100000),
-      type: 'GIDER',
-      frequency: 'AYLIK',
-      startDate: new Date('2026-01-20T12:00:00.000Z'),
-      nextDate: new Date('2026-01-20T12:00:00.000Z'),
-      endDate: null,
-    };
-    mocks.db.recurringRule.findMany.mockResolvedValue([rule]);
-    mocks.db.transaction.findFirst.mockResolvedValue(null);
-    mocks.db.transaction.createMany.mockResolvedValue({ count: 1 });
-    mocks.db.recurringRule.updateMany.mockResolvedValue({ count: 1 });
+  it('vadesi henüz gelmemiş aylık ödemeyi oluşturmaz veya sonraki aya taşımaz', async () => {
+    mocks.db.recurringRule.findMany.mockResolvedValue([]);
 
     const result = await generateDueRecurringTransactions(new Date('2026-01-01T12:00:00.000Z'));
 
-    expect(result.created).toBe(1);
-    expect(mocks.db.transaction.createMany).toHaveBeenCalledTimes(1);
-    expect(mocks.db.recurringRule.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      data: { nextDate: new Date('2026-02-20T12:00:00.000Z') },
+    expect(result).toEqual({ rulesChecked: 0, created: 0 });
+    expect(mocks.db.recurringRule.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ nextDate: { lt: new Date('2026-01-02T00:00:00.000Z') } }),
     }));
+    expect(mocks.db.transaction.createMany).not.toHaveBeenCalled();
+    expect(mocks.db.recurringRule.updateMany).not.toHaveBeenCalled();
   });
 
   it('aynı aya ait mevcut aylık gideri tekrar oluşturmaz', async () => {

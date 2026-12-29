@@ -8,9 +8,8 @@ import { syncDueInstallmentExpenses } from '@/server/debt-sync';
 export default async function PaymentsPage() {
   const session = await requireUser();
   await syncDueInstallmentExpenses(session.user.id, { revalidate: false });
-  const currentMonth = donemAraligi('ay').start;
   await generateDueRecurringTransactions(
-    new Date(Date.UTC(currentMonth.getUTCFullYear(), currentMonth.getUTCMonth(), 15, 12)),
+    new Date(),
     session.user.id,
     { revalidate: false },
   );

@@ -31,18 +31,24 @@ export async function saveDebt(input: unknown): Promise<DebtActionResult> {
     return { ok: false, message: 'Borç kaydedilemedi; lütfen tekrar deneyin.' };
   }
 
-  const amounts = createInstallmentAmounts(parsed.data.principal, parsed.data.installmentCount);
+  const interestRate = parsed.data.interestRate ?? 0;
+  const totalWithInterest =
+    interestRate > 0
+      ? Math.round(parsed.data.principal * (1 + interestRate / 100))
+      : parsed.data.principal;
+
+  const amounts = createInstallmentAmounts(totalWithInterest, parsed.data.installmentCount);
   const dates = createInstallmentDates(parsed.data.firstDueDate, parsed.data.installmentCount);
   const firstDue = dates[0];
   const data = {
     name: parsed.data.name,
     type: parsed.data.type,
-    principal: BigInt(parsed.data.principal),
-    outstanding: BigInt(parsed.data.principal),
+    principal: BigInt(totalWithInterest),
+    outstanding: BigInt(totalWithInterest),
     creditor: parsed.data.creditor || null,
     dueDate: firstDue,
     installmentCount: parsed.data.installmentCount,
-    monthlyAmount: BigInt(parsed.data.monthlyAmount),
+    monthlyAmount: BigInt(amounts[0] ?? parsed.data.monthlyAmount),
     interestRate: parsed.data.interestRate ?? null,
     restructuringNote: parsed.data.restructuringNote || null,
     note: parsed.data.note || null,
@@ -57,6 +63,20 @@ export async function saveDebt(input: unknown): Promise<DebtActionResult> {
     if (!debt) return { ok: false, message: 'Borç bulunamadı veya başka kullanıcıya ait.' };
 
     await db.$transaction(async (tx) => {
+      // Eski taksitlere ait /islemler gider kayıtlarını temizle (üst üste birikmesin)
+      const oldInstallments = await tx.installment.findMany({
+        where: { debtId: debt.id, userId: session.user.id },
+        select: { id: true },
+      });
+      if (oldInstallments.length > 0) {
+        await tx.transaction.deleteMany({
+          where: {
+            userId: session.user.id,
+            idempotencyKey: { in: oldInstallments.map((i) => `debt-installment:${i.id}`) },
+          },
+        });
+      }
+
       await tx.debt.update({
         where: { id: debt.id },
         data,
@@ -121,17 +141,33 @@ export async function deleteDebt(debtId: unknown): Promise<DebtActionResult> {
   const parsed = z.string().cuid().safeParse(debtId);
   if (!parsed.success) return { ok: false, message: 'Geçersiz borç kimliği.' };
 
-  const deleted = await db.debt.deleteMany({
-    where: { id: parsed.data, userId: session.user.id },
+  const oldInstallments = await db.installment.findMany({
+    where: { debtId: parsed.data, userId: session.user.id },
+    select: { id: true },
   });
+
+  const [, deleted] = await db.$transaction([
+    db.transaction.deleteMany({
+      where: {
+        userId: session.user.id,
+        idempotencyKey: { in: oldInstallments.map((i) => `debt-installment:${i.id}`) },
+      },
+    }),
+    db.debt.deleteMany({
+      where: { id: parsed.data, userId: session.user.id },
+    }),
+  ]);
+
   if (deleted.count !== 1)
     return { ok: false, message: 'Borç bulunamadı veya başka kullanıcıya ait.' };
+
   revalidatePath('/borclar');
   revalidatePath('/islemler');
   revalidatePath('/butce');
   revalidatePath('/odemeler');
+  revalidateTag(`summary:${session.user.id}`, 'max');
   revalidatePath('/');
-  return { ok: true, message: 'Borç silindi.' };
+  return { ok: true, message: 'Borç ve bağlı taksit giderleri silindi.' };
 }
 
 export async function setInstallmentPaid(
@@ -191,7 +227,7 @@ export async function setInstallmentPaid(
             categoryId,
             amount: installment.amount,
             type: 'GIDER',
-            date: new Date(),
+            date: installment.dueDate,
             description: `${installment.debt.name} taksiti`,
             idempotencyKey: `debt-installment:${installment.id}`,
           },

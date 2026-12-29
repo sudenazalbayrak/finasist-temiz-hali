@@ -10,7 +10,7 @@ import {
 } from '@/lib/transaction-validation';
 import { requireUser } from '@/server/auth';
 import { db } from '@/server/db';
-import { donemAraligi } from '@/lib/donem';
+import { donemAraligi, istanbulTarihAnahtari } from '@/lib/donem';
 import { recurringTransactionKey } from '@/server/recurring-generator';
 
 export type ActionResult = {
@@ -453,36 +453,41 @@ export async function saveRecurringRule(input: unknown): Promise<ActionResult> {
     });
     if (updated.count !== 1) return { ok: false, message: 'Tekrarlayan işlem bulunamadı.' };
   } else {
-    const rule = await db.recurringRule.upsert({
-      where: {
-        userId_idempotencyKey: {
-          userId: session.user.id,
-          idempotencyKey: parsed.data.idempotencyKey!,
+    await db.$transaction(async (tx) => {
+      const rule = await tx.recurringRule.upsert({
+        where: {
+          userId_idempotencyKey: {
+            userId: session.user.id,
+            idempotencyKey: parsed.data.idempotencyKey!,
+          },
         },
-      },
-      update: {},
-      create: {
-        ...data,
-        userId: session.user.id,
-        idempotencyKey: parsed.data.idempotencyKey,
-      },
-      select: { id: true, frequency: true },
-    });
-    const idempotencyKey = recurringTransactionKey(rule.id, startDate, rule.frequency);
-    await db.transaction.upsert({
-      where: { userId_idempotencyKey: { userId: session.user.id, idempotencyKey } },
-      create: {
-        userId: session.user.id,
-        recurringId: rule.id,
-        amount: BigInt(parsed.data.amount),
-        type: parsed.data.type,
-        categoryId: category.id,
-        date: startDate,
-        description: parsed.data.name,
-        note: `Tekrarlayan işlem (${rule.frequency})`,
-        idempotencyKey,
-      },
-      update: {},
+        update: {},
+        create: {
+          ...data,
+          userId: session.user.id,
+          idempotencyKey: parsed.data.idempotencyKey,
+        },
+        select: { id: true, frequency: true },
+      });
+
+      if (parsed.data.startDate <= istanbulTarihAnahtari()) {
+        const idempotencyKey = recurringTransactionKey(rule.id, startDate, rule.frequency);
+        await tx.transaction.upsert({
+          where: { userId_idempotencyKey: { userId: session.user.id, idempotencyKey } },
+          create: {
+            userId: session.user.id,
+            recurringId: rule.id,
+            amount: BigInt(parsed.data.amount),
+            type: parsed.data.type,
+            categoryId: category.id,
+            date: startDate,
+            description: parsed.data.name,
+            note: `Tekrarlayan işlem (${rule.frequency})`,
+            idempotencyKey,
+          },
+          update: {},
+        });
+      }
     });
   }
   invalidateSummary(session.user.id);
@@ -521,12 +526,23 @@ export async function deleteRecurringRule(ruleId: unknown): Promise<ActionResult
   const parsed = z.string().cuid().safeParse(ruleId);
   if (!parsed.success) return { ok: false, message: 'Geçersiz tekrarlayan işlem.' };
 
-  const deleted = await db.recurringRule.deleteMany({
+  const rule = await db.recurringRule.findFirst({
     where: { id: parsed.data, userId: session.user.id },
+    select: { id: true, name: true },
   });
-  if (deleted.count !== 1) return { ok: false, message: 'Tekrarlayan işlem bulunamadı.' };
+  if (!rule) return { ok: false, message: 'Tekrarlayan işlem bulunamadı.' };
+
+  await db.$transaction([
+    db.transaction.deleteMany({
+      where: { recurringId: rule.id, userId: session.user.id },
+    }),
+    db.recurringRule.deleteMany({
+      where: { id: rule.id, userId: session.user.id },
+    }),
+  ]);
+
   invalidateSummary(session.user.id);
   revalidatePath('/islemler');
   revalidatePath('/odemeler');
-  return { ok: true, message: 'Tekrarlayan işlem silindi.' };
+  return { ok: true, message: 'Tekrarlayan işlem ve bağlı tüm kayıtlar silindi.' };
 }
